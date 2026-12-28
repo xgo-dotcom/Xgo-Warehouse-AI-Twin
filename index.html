@@ -1,0 +1,929 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Xgo Warehouse AI Twin v1000.0 — Demo</title>
+<meta name="description" content="Xgo Warehouse AI Twin v1000.0 — a simulated digital twin dashboard demo. Demo data only, not connected to a real warehouse or forklifts.">
+<style>
+:root{
+  --bg:#070b0f;--panel:#0d141b;--panel2:#101a23;--line:#1e2e3d;--text:#e6f2f8;--muted:#8aa3b5;
+  --accent:#22d3ee;--green:#34d399;--amber:#fbbf24;--red:#f87171;--violet:#a78bfa;--blue:#60a5fa;
+  --radius:14px;--rail:64px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+a{color:var(--accent)}
+button,input,select{font:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* Layout: left scrolling icon rail + main */
+.app{display:flex;min-height:100dvh}
+.rail{
+  position:fixed;inset:0 auto 0 0;width:var(--rail);z-index:20;
+  background:#0a1118;border-right:1px solid var(--line);
+  display:flex;flex-direction:column;align-items:center;gap:6px;
+  padding:10px 6px;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;
+  -webkit-overflow-scrolling:touch;
+}
+.rail::-webkit-scrollbar{width:4px}
+.rail::-webkit-scrollbar-thumb{background:var(--line);border-radius:4px}
+.logo{width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,#164e63,#22d3ee);display:grid;place-items:center;font-weight:800;color:#fff;flex:0 0 auto}
+.rail-btn{
+  width:48px;min-height:52px;border:1px solid transparent;background:transparent;color:var(--muted);
+  border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  font-size:9px;line-height:1;padding:6px 2px;flex:0 0 auto;
+}
+.rail-btn .ico{font-size:19px;line-height:1}
+.rail-btn:hover{color:var(--text);background:var(--panel2)}
+.rail-btn.active{color:var(--accent);border-color:var(--line);background:var(--panel2)}
+.rail-spacer{flex:1}
+main{flex:1;margin-left:var(--rail);padding:14px 14px 28px;max-width:1100px;width:calc(100% - var(--rail))}
+@media(min-width:760px){main{padding:22px 26px 36px}}
+
+/* Header */
+.top{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start;justify-content:space-between}
+h1{font-size:22px;margin:0;letter-spacing:.2px}
+@media(min-width:760px){h1{font-size:30px}}
+.sub{color:var(--muted);font-size:12px;margin-top:4px;line-height:1.5}
+.badge{display:inline-block;padding:3px 8px;border:1px solid var(--line);border-radius:999px;font-size:11px;color:var(--accent);background:var(--panel)}
+.badge.warn{color:var(--amber)}
+.banner{
+  margin:14px 0;padding:12px 14px;border:1px solid #713f12;background:#1c1408;color:#fde68a;
+  border-radius:var(--radius);font-size:12.5px;line-height:1.6;
+}
+.banner strong{color:#fff}
+
+/* Cards / grid */
+.grid{display:grid;grid-template-columns:1fr;gap:12px;margin-top:12px}
+@media(min-width:640px){.grid.cols2{grid-template-columns:1fr 1fr}.grid.cols4{grid-template-columns:repeat(4,1fr)}}
+@media(min-width:640px) and (max-width:900px){.grid.cols4{grid-template-columns:1fr 1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px;min-width:0}
+.card h2{font-size:14px;margin:0 0 10px;letter-spacing:.4px;text-transform:uppercase;color:var(--muted)}
+.stat{font-size:28px;font-weight:800;line-height:1}
+.stat-label{color:var(--muted);font-size:11px;margin-top:6px;line-height:1.4}
+.delta{font-size:11px;margin-top:4px}
+.up{color:var(--green)} .down{color:var(--red)} .flat{color:var(--muted)}
+
+/* Controls */
+.controls{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.btn{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:12px}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:#164e63;border-color:#155e75;color:#fff}
+.btn[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
+input[type="search"],select{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-size:13px;min-width:0}
+input[type="search"]{flex:1;min-width:150px}
+label{font-size:11px;color:var(--muted);display:flex;flex-direction:column;gap:5px}
+
+/* Zones + heatmap */
+.zones{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+@media(min-width:640px){.zones{grid-template-columns:repeat(3,1fr)}}
+.zone{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--panel2);text-align:left;color:var(--text);width:100%}
+.zone h3{margin:0 0 4px;font-size:13px}
+.zone p{margin:2px 0;color:var(--muted);font-size:11px;line-height:1.5}
+.bar{height:8px;background:#0a1118;border:1px solid var(--line);border-radius:999px;overflow:hidden;margin-top:8px}
+.bar>i{display:block;height:100%;background:var(--accent)}
+.heatmap{display:grid;grid-template-columns:repeat(8,1fr);gap:5px}
+.cell{aspect-ratio:1;border-radius:6px;border:1px solid rgba(255,255,255,.06);display:grid;place-items:center;font-size:9px;color:rgba(255,255,255,.85);min-width:0}
+.legend{display:flex;flex-wrap:wrap;gap:10px;color:var(--muted);font-size:11px;margin-top:10px}
+.swatch{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:5px;border:1px solid var(--line)}
+
+/* Forklift map */
+.mapwrap{background:#0a1118;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+svg.map{display:block;width:100%;height:auto}
+.route{fill:none;stroke-width:2.5;stroke-dasharray:6 5;opacity:.85}
+.aisle{fill:#111c26;stroke:#1e2e3d}
+.dock{fill:#13202c;stroke:#1e2e3d}
+.map-label{fill:#8aa3b5;font-size:11px;font-family:inherit}
+.forklift-dot{stroke:#070b0f;stroke-width:2}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.4px}
+.scroll-x{overflow-x:auto;-webkit-overflow-scrolling:touch}
+
+/* Alerts */
+.alert{border:1px solid var(--line);border-left-width:4px;border-radius:10px;padding:10px 12px;margin-bottom:8px;background:var(--panel2);font-size:12.5px;line-height:1.55}
+.alert.critical{border-left-color:var(--red)}
+.alert.warning{border-left-color:var(--amber)}
+.alert.info{border-left-color:var(--blue)}
+.alert small{color:var(--muted);display:block;margin-top:3px}
+.pill{display:inline-block;padding:2px 7px;border-radius:999px;border:1px solid var(--line);font-size:10px;text-transform:uppercase;letter-spacing:.4px}
+.pill.critical{color:var(--red)} .pill.warning{color:var(--amber)} .pill.info{color:var(--blue)} .pill.ok{color:var(--green)}
+pre{background:#0a1118;border:1px solid var(--line);border-radius:12px;padding:12px;overflow:auto;font-size:11px;line-height:1.55;max-height:320px}
+footer{color:var(--muted);font-size:11.5px;line-height:1.7;margin-top:22px;border-top:1px solid var(--line);padding-top:14px}
+.section{scroll-margin-top:14px}
+.hidden{display:none!important}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* Xgo 3D spec v1000.0: 3D pop icon buttons + animated hero */
+.rail{perspective:700px}
+.rail-btn{min-width:48px;min-height:52px;transform-style:preserve-3d;background:linear-gradient(145deg,#164e63,#0d2436);border:1px solid #155e75;box-shadow:0 6px 0 rgba(0,0,0,.65),0 12px 20px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.28),inset 0 -8px 14px rgba(0,0,0,.35);animation:xgoPop .55s cubic-bezier(.2,1.6,.4,1) both;transition:transform .18s ease,box-shadow .18s ease}
+.rail-btn:nth-of-type(1){animation-delay:0ms}
+.rail-btn:nth-of-type(2){animation-delay:60ms}
+.rail-btn:nth-of-type(3){animation-delay:120ms}
+.rail-btn:nth-of-type(4){animation-delay:180ms}
+.rail-btn:nth-of-type(5){animation-delay:240ms}
+.rail-btn:nth-of-type(6){animation-delay:300ms}
+.rail-btn:nth-of-type(7){animation-delay:360ms}
+.rail-btn:nth-of-type(8){animation-delay:420ms}
+.rail-btn:nth-of-type(9){animation-delay:480ms}
+.rail-btn:nth-of-type(10){animation-delay:540ms}
+.rail-btn:nth-of-type(11){animation-delay:600ms}
+.rail-btn .ico{transform:translateZ(16px);text-shadow:0 2px 6px rgba(0,0,0,.7),0 0 10px rgba(34,211,238,.75)}
+@keyframes xgoPop{from{opacity:0;transform:rotateY(-72deg) translateX(-20px) scale(.55)}to{opacity:1;transform:rotateY(0) translateX(0) scale(1)}}
+@media(hover:hover) and (pointer:fine){.rail-btn:hover,.rail-btn:focus-visible{transform:translateY(-4px) translateZ(12px) rotateX(-9deg) rotateY(11deg) scale(1.07);box-shadow:0 10px 0 rgba(0,0,0,.6),0 18px 28px rgba(0,0,0,.6),0 0 18px rgba(34,211,238,.75),inset 0 1px 0 rgba(255,255,255,.35)}}
+.rail-btn.active{transform:translateY(-3px) translateZ(12px) scale(1.06);box-shadow:0 9px 0 rgba(0,0,0,.6),0 16px 26px rgba(0,0,0,.6),0 0 20px rgba(34,211,238,.75),inset 0 1px 0 rgba(255,255,255,.4)}
+.rail-btn:active{transform:translateY(3px) translateZ(0) scale(.95);box-shadow:0 2px 0 rgba(0,0,0,.65),0 6px 12px rgba(0,0,0,.5),inset 0 2px 8px rgba(0,0,0,.45)}
+.hero3d{position:relative;margin:12px 0;border:1px solid #155e75;border-radius:16px;overflow:hidden;background:radial-gradient(120% 140% at 50% 0%,#164e63 0%,#05090d 62%);box-shadow:0 18px 36px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.12)}
+.hero3d canvas{display:block;width:100%;height:212px}
+@media(min-width:760px){.hero3d canvas{height:262px}}
+.hero3d figcaption{position:absolute;left:10px;bottom:8px;max-width:calc(100% - 20px);font-size:11px;line-height:1.45;color:#eafff2;background:rgba(3,10,8,.55);padding:4px 8px;border-radius:8px;pointer-events:none}
+@media(prefers-reduced-motion:reduce){.rail-btn,.hero3d canvas{animation:none!important;transition:none!important;transform:none!important}}
+
+
+/* Xgo zoom: pinch / wheel / buttons / drag pan / reset, smooth */
+.hero3d canvas{pointer-events:auto;touch-action:none;cursor:grab}
+.hero3d canvas:active{cursor:grabbing}
+.hero3d canvas:focus-visible{outline:2px solid currentColor;outline-offset:-3px}
+.zoomctl{position:absolute;top:8px;right:8px;z-index:6;display:flex;align-items:center;gap:4px;background:rgba(3,10,8,.62);border:1px solid rgba(255,255,255,.22);border-radius:12px;padding:3px;backdrop-filter:blur(3px)}
+.zoomctl button{min-width:48px;min-height:48px;border-radius:9px;border:1px solid rgba(255,255,255,.25);background:linear-gradient(145deg,rgba(255,255,255,.16),rgba(255,255,255,.04));color:#fff;font:inherit;font-size:19px;font-weight:800;cursor:pointer;box-shadow:0 4px 0 rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.3);transition:transform .15s ease,box-shadow .15s ease}
+.zoomctl button:hover,.zoomctl button:focus-visible{transform:translateY(-2px) scale(1.05)}
+.zoomctl button:active{transform:translateY(2px) scale(.95);box-shadow:0 1px 0 rgba(0,0,0,.55)}
+.zoomctl span{min-width:44px;text-align:center;font-size:11px;color:#eafff2}
+.mapwrap{position:relative}
+svg.map{touch-action:none;cursor:grab;transform-origin:50% 50%}
+svg.map:active{cursor:grabbing}
+@media(prefers-reduced-motion:reduce){.zoomctl button,svg.map{transition:none!important}}
+
+/* Xgo SpaceX-Watch style pass: 3D watermark + spacey buttons + smaller clearer font */
+body{font-family:system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif!important;font-size:15.5px!important;font-weight:500;line-height:1.55!important;letter-spacing:.015em;color:#f8fbff}
+@media(max-width:640px){body{font-size:15px!important}}
+header,header.top,.hero{position:relative;overflow:hidden;isolation:isolate}
+.xgo-watermark{position:absolute;left:50%;top:50%;width:clamp(250px,68vw,390px);height:auto;aspect-ratio:1;object-fit:cover;border-radius:50%;opacity:.30;transform:translate(-50%,-50%) perspective(700px) rotateX(12deg) rotateY(-14deg);filter:drop-shadow(0 24px 34px rgba(0,0,0,.65)) drop-shadow(0 0 26px rgba(34,211,238,.55));-webkit-mask-image:radial-gradient(circle,#000 55%,transparent 72%);mask-image:radial-gradient(circle,#000 55%,transparent 72%);pointer-events:none;z-index:0;animation:xgoFloat 8s ease-in-out infinite}
+@media(max-width:640px){.xgo-watermark{width:min(330px,86vw);opacity:.27}}
+@keyframes xgoFloat{0%,100%{transform:translate(-50%,-52%) perspective(700px) rotateX(12deg) rotateY(-14deg)}50%{transform:translate(-50%,-47%) perspective(700px) rotateX(8deg) rotateY(-6deg) scale(1.03)}}
+header>*{position:relative;z-index:2}
+h1{text-shadow:0 3px 14px rgba(0,0,0,.9),0 0 22px rgba(34,211,238,.35)}
+nav.rail,.rail{perspective:520px}
+nav.rail button,.rail button{position:relative;overflow:visible;color:#eaf6ff!important;font-size:11.5px!important;font-weight:700;text-shadow:0 1px 3px rgba(0,0,10,.9);background:radial-gradient(1.5px 1.5px at 18% 22%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 78% 30%,#bae6fd 50%,transparent 51%),radial-gradient(1.2px 1.2px at 62% 78%,#f0abfc 50%,transparent 51%),linear-gradient(145deg,rgba(168,85,247,.42),rgba(34,211,238,.28) 45%,rgba(3,12,24,.96))!important;border:1px solid rgba(103,232,249,.65)!important;border-radius:12px;box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -3px 0 rgba(2,8,16,.85),0 4px 0 rgba(2,10,18,.95),0 9px 16px rgba(0,0,0,.5);transform-style:preserve-3d;transition:transform .22s cubic-bezier(.2,1.65,.35,1),box-shadow .22s;animation:railPopIn .48s cubic-bezier(.2,1.65,.35,1) backwards}
+@keyframes railPopIn{from{opacity:0;transform:translateY(12px) rotateX(-50deg) scale(.8)}60%{opacity:1;transform:translateY(-4px) rotateX(8deg) scale(1.07)}to{opacity:1;transform:none}}
+nav.rail button:hover,.rail button:hover,nav.rail button:focus-visible,.rail button:focus-visible{transform:translateY(-3px) rotateX(7deg) rotateY(-7deg) scale(1.06);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 6px 0 rgba(2,10,18,.95),0 14px 22px rgba(0,0,0,.55),0 0 22px rgba(168,85,247,.65)}
+nav.rail button.on,.rail button.on,nav.rail button.active,.rail button.active{color:#fff!important;border-color:#fbbf24!important;transform:translateY(-2px) scale(1.04);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 5px 0 rgba(2,10,18,.95),0 12px 20px rgba(0,0,0,.55),0 0 18px rgba(251,191,36,.55)}
+.xgo-diagram{background:rgba(3,12,24,.72);border:1px solid rgba(103,232,249,.4);border-radius:16px;padding:14px;margin:14px 0}
+.xgo-diagram svg{width:100%;height:auto;display:block}
+.xgo-diagram figcaption{font-size:13px;opacity:.9;margin-top:8px}
+@media(prefers-reduced-motion:reduce){.xgo-watermark,nav.rail button,.rail button{animation:none!important;transition:none!important}}
+</style>
+<link rel="icon" type="image/webp" href="data:image/webp;base64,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">
+</head>
+<body>
+<div class="app">
+
+  <!-- Left scrolling icon rail -->
+  <nav class="rail" aria-label="Warehouse twin sections">
+    <div class="logo" aria-hidden="true">X</div>
+    <button class="rail-btn active" data-target="overview" aria-label="Overview"><span class="ico" aria-hidden="true">▦</span>Home</button>
+    <button class="rail-btn" data-target="zones" aria-label="Warehouse zones"><span class="ico" aria-hidden="true">▤</span>Zones</button>
+    <button class="rail-btn" data-target="heatmap" aria-label="Stock heatmap"><span class="ico" aria-hidden="true">▩</span>Heat</button>
+    <button class="rail-btn" data-target="forklifts" aria-label="Forklift routes"><span class="ico" aria-hidden="true">⛟</span>Routes</button>
+    <button class="rail-btn" data-target="inventory" aria-label="Inventory"><span class="ico" aria-hidden="true">☰</span>Stock</button>
+    <button class="rail-btn" data-target="alerts" aria-label="Alerts"><span class="ico" aria-hidden="true">⚠</span>Alerts</button>
+    <button class="rail-btn" data-target="export" aria-label="Export JSON"><span class="ico" aria-hidden="true">⇩</span>Export</button>
+    <button class="rail-btn" data-target="limits" aria-label="Honest limits"><span class="ico" aria-hidden="true">ⓘ</span>Limits</button>
+    <div class="rail-spacer"></div>
+    <button class="rail-btn" id="railPause" aria-label="Pause simulation"><span class="ico" aria-hidden="true">⏸</span><span id="railPauseLabel">Pause</span></button>
+  </nav>
+
+  <main>
+    <header class="top" id="overview"><img class="xgo-watermark" src="data:image/webp;base64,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" alt="" aria-hidden="true" title="AI-generated illustration">
+      <div>
+        <h1>Xgo Warehouse AI Twin</h1>
+        <div class="sub">Digital twin dashboard demo · warehouse zones · stock heatmap · simulated forklift routes</div>
+      </div>
+      <div>
+        <span class="badge">v1000.0</span>
+        <span class="badge warn">SIMULATED / DEMO DATA</span>
+      </div>
+    </header>
+
+    <div class="banner" role="note">
+      <strong>Honest limits — read first:</strong> This is a local preview demo with invented, simulated data.
+      It is <strong>not connected</strong> to a real warehouse, real forklifts, scanners, sensors, cameras or a warehouse management system.
+      “AI Twin” here means a visual simulation model in your browser — no live tracking, no real stock counts, and no safety or operational decisions should be made from it.
+    </div>
+
+    <figure class="hero3d" aria-label="Animated stylised 3D simulation of a warehouse aisle with a moving forklift">
+      <canvas id="heroCanvas" tabindex="0" role="img" aria-label="Stylised 3D simulation: warehouse racking aisles receding into depth with a forklift moving toward the viewer. Demo only, not live tracking."></canvas>
+      <div class="zoomctl" role="group" aria-label="hero zoom controls"><button type="button" data-hero-zoom="out" aria-label="Zoom hero out">−</button><span data-hero-zoom-label aria-live="polite">100%</span><button type="button" data-hero-zoom="in" aria-label="Zoom hero in">+</button><button type="button" data-hero-zoom="reset" aria-label="Reset hero zoom">⟲</button></div>
+      <figcaption>Stylised 3D simulation — warehouse aisles &amp; forklift in depth. Demo only: not connected to a real warehouse, no live tracking. Pinch, scroll, drag, or use +/− to zoom and pan; ⟲ resets.</figcaption>
+    </figure>
+    <div class="controls" aria-label="Simulation controls">
+      <button class="btn primary" id="tickBtn" type="button">▶ Run one tick</button>
+      <button class="btn" id="pauseBtn" type="button" aria-pressed="false">⏸ Pause simulation</button>
+      <button class="btn" id="resetBtn" type="button">↺ Reset demo data</button>
+      <button class="btn" id="exportBtnTop" type="button">⇩ Export JSON</button>
+      <span class="badge" id="clockBadge">Sim tick 0 · demo clock 08:00</span>
+    </div>
+
+    <!-- Inventory stats -->
+    <section class="grid cols4 section" aria-label="Inventory statistics">
+      <article class="card"><h2>Total units (demo)</h2><div class="stat" id="statUnits">—</div><div class="stat-label">Across all simulated zones</div><div class="delta flat" id="statUnitsDelta">—</div></article>
+      <article class="card"><h2>Capacity used</h2><div class="stat" id="statCapacity">—</div><div class="stat-label">Simulated pallet locations filled</div><div class="delta flat" id="statCapacityDelta">—</div></article>
+      <article class="card"><h2>Forklifts (sim)</h2><div class="stat" id="statForklifts">—</div><div class="stat-label">Animated dots only — not real vehicles</div><div class="delta flat" id="statForkliftState">—</div></article>
+      <article class="card"><h2>Open alerts</h2><div class="stat" id="statAlerts">—</div><div class="stat-label">Generated from demo thresholds</div><div class="delta flat" id="statAlertState">—</div></article>
+    <figure class="xgo-diagram" aria-label="How Warehouse AI Twin works diagram"><h3>🏭 How it works — picture guide</h3><svg viewBox="0 0 640 170" role="img" aria-label="Step flow: Map zones then Check heatmap then Spot alerts then Export plan"><title>Warehouse AI Twin step flow</title><text x="320" y="30" text-anchor="middle" fill="#bae6fd" font-size="17" font-weight="bold">Warehouse AI Twin: 4 easy steps</text><g><rect x="10" y="55" width="140" height="86" rx="16" fill="#0b2239" stroke="#67e8f9" stroke-width="2"/><circle cx="80" cy="82" r="17" fill="#7c3aed"/><text x="80" y="89" text-anchor="middle" fill="#fff" font-size="17" font-weight="bold">1</text><text x="80" y="122" text-anchor="middle" fill="#f8fbff" font-size="14" font-weight="bold">Map zones</text></g><text x="160" y="105" text-anchor="middle" fill="#fbbf24" font-size="26" font-weight="bold">›</text><g><rect x="170" y="55" width="140" height="86" rx="16" fill="#0b2239" stroke="#67e8f9" stroke-width="2"/><circle cx="240" cy="82" r="17" fill="#7c3aed"/><text x="240" y="89" text-anchor="middle" fill="#fff" font-size="17" font-weight="bold">2</text><text x="240" y="122" text-anchor="middle" fill="#f8fbff" font-size="14" font-weight="bold">Check heatmap</text></g><text x="320" y="105" text-anchor="middle" fill="#fbbf24" font-size="26" font-weight="bold">›</text><g><rect x="330" y="55" width="140" height="86" rx="16" fill="#0b2239" stroke="#67e8f9" stroke-width="2"/><circle cx="400" cy="82" r="17" fill="#7c3aed"/><text x="400" y="89" text-anchor="middle" fill="#fff" font-size="17" font-weight="bold">3</text><text x="400" y="122" text-anchor="middle" fill="#f8fbff" font-size="14" font-weight="bold">Spot alerts</text></g><text x="480" y="105" text-anchor="middle" fill="#fbbf24" font-size="26" font-weight="bold">›</text><g><rect x="490" y="55" width="140" height="86" rx="16" fill="#0b2239" stroke="#67e8f9" stroke-width="2"/><circle cx="560" cy="82" r="17" fill="#7c3aed"/><text x="560" y="89" text-anchor="middle" fill="#fff" font-size="17" font-weight="bold">4</text><text x="560" y="122" text-anchor="middle" fill="#f8fbff" font-size="14" font-weight="bold">Export plan</text></g></svg><figcaption>Follow steps 1 to 4 in order. Simulated demo only — not connected to a real warehouse.</figcaption></figure>
+</section>
+
+    <!-- Zones -->
+    <section class="card section" id="zones" style="margin-top:12px">
+      <h2>Warehouse zones — digital twin (demo)</h2>
+      <div class="controls" style="margin-top:0">
+        <input type="search" id="zoneSearch" placeholder="Search zones, e.g. cold, bulk, A…" aria-label="Search zones">
+        <label>Sort
+          <select id="zoneSort" aria-label="Sort zones">
+            <option value="name">Name</option>
+            <option value="fill-desc">Fullest first</option>
+            <option value="fill-asc">Emptiest first</option>
+            <option value="units-desc">Most units</option>
+          </select>
+        </label>
+      </div>
+      <div class="zones" id="zoneGrid"></div>
+      <p class="sub" id="zoneDetail" aria-live="polite">Tap a zone to see its demo detail here.</p>
+    </section>
+
+    <div class="grid cols2">
+      <!-- Heatmap -->
+      <section class="card section" id="heatmap">
+        <h2>Stock heatmap (simulated)</h2>
+        <p class="sub" style="margin-top:0">Each cell is one invented bay. Colour = simulated fill level. This is not a sensor reading.</p>
+        <div class="heatmap" id="heatmapGrid" role="img" aria-label="Simulated stock heatmap, 48 bays coloured by fill level"></div>
+        <div class="legend">
+          <span><span class="swatch" style="background:#123524"></span>0–39% low</span>
+          <span><span class="swatch" style="background:#14532d"></span>40–69% ok</span>
+          <span><span class="swatch" style="background:#713f12"></span>70–89% busy</span>
+          <span><span class="swatch" style="background:#7f1d1d"></span>90%+ near full</span>
+        </div>
+        <div class="controls">
+          <button class="btn" id="heatmapModeBtn" type="button" aria-pressed="false">Show % in cells</button>
+          <button class="btn" id="shuffleHeatBtn" type="button">↻ Re-simulate bays</button>
+        </div>
+      </section>
+
+      <!-- Alerts -->
+      <section class="card section" id="alerts">
+        <h2>Alerts (demo thresholds)</h2>
+        <div class="controls" style="margin-top:0">
+          <button class="btn" data-alert-filter="all" type="button" aria-pressed="true">All</button>
+          <button class="btn" data-alert-filter="critical" type="button" aria-pressed="false">Critical</button>
+          <button class="btn" data-alert-filter="warning" type="button" aria-pressed="false">Warning</button>
+          <button class="btn" data-alert-filter="info" type="button" aria-pressed="false">Info</button>
+        </div>
+        <div id="alertList" aria-live="polite"></div>
+      </section>
+    </div>
+
+    <!-- Forklift routes -->
+    <section class="card section" id="forklifts" style="margin-top:12px">
+      <h2>Forklift routes — simulated animation</h2>
+      <p class="sub" style="margin-top:0">Dots move along invented routes on a diagram. No GPS, no vehicle telemetry, no real forklifts are shown or controlled.</p>
+      <div class="mapwrap">
+          <div class="zoomctl" role="group" aria-label="map zoom controls"><button type="button" data-map-zoom="out" aria-label="Zoom map out">−</button><span data-map-zoom-label aria-live="polite">100%</span><button type="button" data-map-zoom="in" aria-label="Zoom map in">+</button><button type="button" data-map-zoom="reset" aria-label="Reset map zoom">⟲</button></div>
+        <svg class="map" id="routeMap" tabindex="0" viewBox="0 0 640 360" role="img" aria-label="Diagram of a demo warehouse with three simulated forklift routes">
+          <rect x="8" y="8" width="624" height="344" rx="14" fill="#0a1118" stroke="#1e2e3d"/>
+          <rect class="aisle" x="60" y="50" width="110" height="200" rx="8"/>
+          <rect class="aisle" x="210" y="50" width="110" height="200" rx="8"/>
+          <rect class="aisle" x="360" y="50" width="110" height="200" rx="8"/>
+          <rect class="aisle" x="510" y="50" width="80" height="200" rx="8"/>
+          <rect class="dock" x="60" y="285" width="530" height="42" rx="8"/>
+          <text class="map-label" x="78" y="42">Zone A · Bulk</text>
+          <text class="map-label" x="222" y="42">Zone B · Pick</text>
+          <text class="map-label" x="366" y="42">Zone C · Cold</text>
+          <text class="map-label" x="518" y="42">Zone D</text>
+          <text class="map-label" x="78" y="311">Dispatch docks (demo diagram)</text>
+          <path class="route" id="route1" stroke="#22d3ee" d="M115 300 L115 90 L265 90 L265 300"/>
+          <path class="route" id="route2" stroke="#fbbf24" d="M415 300 L415 80 L550 80 L550 300"/>
+          <path class="route" id="route3" stroke="#a78bfa" d="M90 265 L590 265 L590 120 L90 120 Z"/>
+          <circle class="forklift-dot" id="fork1" r="10" fill="#22d3ee" cx="115" cy="300"/>
+          <circle class="forklift-dot" id="fork2" r="10" fill="#fbbf24" cx="415" cy="300"/>
+          <circle class="forklift-dot" id="fork3" r="10" fill="#a78bfa" cx="90" cy="265"/>
+          <text class="map-label" id="fork1Label" x="128" y="304">F1</text>
+          <text class="map-label" id="fork2Label" x="428" y="304">F2</text>
+          <text class="map-label" id="fork3Label" x="103" y="269">F3</text>
+        </svg>
+      </div>
+      <div class="scroll-x" style="margin-top:10px">
+        <table aria-label="Simulated forklift status">
+          <thead><tr><th>Unit (sim)</th><th>Route</th><th>Task (invented)</th><th>Battery (sim)</th><th>Status</th></tr></thead>
+          <tbody id="forkliftTable"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Inventory -->
+    <section class="card section" id="inventory" style="margin-top:12px">
+      <h2>Inventory — demo SKUs</h2>
+      <div class="controls" style="margin-top:0">
+        <input type="search" id="skuSearch" placeholder="Search SKU or product…" aria-label="Search inventory">
+        <label>Zone
+          <select id="skuZone" aria-label="Filter inventory by zone">
+            <option value="all">All zones</option>
+          </select>
+        </label>
+        <label>Stock
+          <select id="skuStock" aria-label="Filter inventory by stock level">
+            <option value="all">All levels</option>
+            <option value="low">Low only</option>
+            <option value="ok">OK only</option>
+          </select>
+        </label>
+      </div>
+      <div class="scroll-x">
+        <table aria-label="Demo inventory">
+          <thead><tr><th>SKU</th><th>Product (demo)</th><th>Zone</th><th>Units</th><th>Reorder at</th><th>Level</th></tr></thead>
+          <tbody id="skuTable"></tbody>
+        </table>
+      </div>
+      <p class="sub" id="skuSummary" aria-live="polite"></p>
+    </section>
+
+    <!-- Export -->
+    <section class="card section" id="export" style="margin-top:12px">
+      <h2>Export JSON</h2>
+      <p class="sub" style="margin-top:0">Exports the current <em>simulated</em> state from this browser tab as a JSON file. Nothing is uploaded anywhere.</p>
+      <div class="controls" style="margin-top:0">
+        <button class="btn primary" id="exportBtn" type="button">⇩ Download demo JSON</button>
+        <button class="btn" id="copyBtn" type="button">Copy JSON to clipboard</button>
+        <button class="btn" id="previewBtn" type="button" aria-pressed="false">Preview JSON</button>
+      </div>
+      <p class="sub" id="exportStatus" aria-live="polite"></p>
+      <pre id="jsonPreview" class="hidden" tabindex="0"></pre>
+    </section>
+
+    <!-- Limits -->
+    <section class="card section" id="limits" style="margin-top:12px">
+      <h2>Honest limits &amp; what this is not</h2>
+      <ul style="margin:0;padding-left:18px;line-height:1.8;font-size:13px;color:var(--muted)">
+        <li><strong style="color:var(--text)">Simulated / demo data only</strong> — every zone, SKU, bay, route, battery and alert is invented in this file.</li>
+        <li><strong style="color:var(--text)">Not connected</strong> to a real warehouse, forklifts, scanners, sensors, cameras, GPS or a WMS/ERP.</li>
+        <li><strong style="color:var(--text)">No live tracking or control</strong> — forklift dots are an animation; nothing here moves or directs real equipment.</li>
+        <li><strong style="color:var(--text)">No AI prediction claim</strong> — “AI Twin” is the product name for this visual model; there is no trained model, forecasting or optimisation running.</li>
+        <li><strong style="color:var(--text)">Not for operations or safety</strong> — do not use demo numbers for stock, staffing, routing or safety decisions.</li>
+        <li><strong style="color:var(--text)">Local preview before live</strong> — v1000.0 preview only; nothing has been published or deployed by this file.</li>
+        <li>Export stays on your device: the JSON download/copy happens entirely in your browser.</li>
+      </ul>
+    </section>
+
+    <footer>
+      Xgo Warehouse AI Twin v1000.0 · © Joel Garland / Xgo · All Rights Reserved.<br>
+      Local preview before live. Simulated demo — not connected to a real warehouse or forklifts.
+    </footer>
+  </main>
+</div>
+
+<script>
+"use strict";
+/* Xgo Warehouse AI Twin v1000.0 — simulated demo data only.
+   Not connected to a real warehouse, forklifts, sensors or a WMS. */
+
+var VERSION = "1000.0";
+var DEMO_NOTICE = "Simulated/demo data only. Not connected to a real warehouse or forklifts.";
+
+function initialState(){
+  return {
+    version: VERSION,
+    notice: DEMO_NOTICE,
+    tick: 0,
+    paused: false,
+    heatmapShowPct: false,
+    alertFilter: "all",
+    zones: [
+      {id:"A", name:"Zone A · Bulk Storage", type:"Bulk", units:4820, capacity:6000, bays:18, tempC:21},
+      {id:"B", name:"Zone B · Pick & Pack", type:"Pick", units:2140, capacity:3200, bays:14, tempC:20},
+      {id:"C", name:"Zone C · Cold Room", type:"Cold", units:960, capacity:1200, bays:8, tempC:3},
+      {id:"D", name:"Zone D · Returns", type:"Returns", units:410, capacity:900, bays:6, tempC:21},
+      {id:"E", name:"Zone E · Dispatch", type:"Dispatch", units:1330, capacity:1800, bays:10, tempC:20},
+      {id:"F", name:"Zone F · Overflow", type:"Overflow", units:2750, capacity:3000, bays:12, tempC:22}
+    ],
+    bays: [],
+    forklifts: [
+      {id:"F1", route:"A → B loop", task:"Move pallet A-12 to pick face (sim)", battery:82, status:"Moving (sim)", progress:0, speed:0.006, color:"#22d3ee"},
+      {id:"F2", route:"C → Dispatch", task:"Cold-room replenishment (sim)", battery:64, status:"Moving (sim)", progress:0.35, speed:0.0045, color:"#fbbf24"},
+      {id:"F3", route:"Perimeter loop", task:"Cycle-count sweep (sim)", battery:91, status:"Moving (sim)", progress:0.7, speed:0.0035, color:"#a78bfa"}
+    ],
+    skus: [
+      {sku:"XGO-1001", product:"Demo cartons — medium", zone:"A", units:1240, reorder:300},
+      {sku:"XGO-1002", product:"Demo bottled water 24pk", zone:"A", units:860, reorder:250},
+      {sku:"XGO-2001", product:"Demo pick-face labels", zone:"B", units:95, reorder:150},
+      {sku:"XGO-2002", product:"Demo tape rolls", zone:"B", units:430, reorder:120},
+      {sku:"XGO-3001", product:"Demo chilled meals", zone:"C", units:210, reorder:180},
+      {sku:"XGO-3002", product:"Demo frozen peas 1kg", zone:"C", units:64, reorder:120},
+      {sku:"XGO-4001", product:"Demo returns totes", zone:"D", units:58, reorder:40},
+      {sku:"XGO-5001", product:"Demo dispatch pallets", zone:"E", units:320, reorder:100},
+      {sku:"XGO-6001", product:"Demo overflow shrink-wrap", zone:"F", units:140, reorder:200},
+      {sku:"XGO-6002", product:"Demo safety cones", zone:"F", units:76, reorder:30}
+    ]
+  };
+}
+
+/* Deterministic-ish bay fill so first paint is stable; re-simulate shuffles. */
+function seedBays(state){
+  state.bays = [];
+  var seed = 42;
+  for(var i=0;i<48;i++){
+    seed = (seed * 1103515245 + 12345) % 2147483648;
+    state.bays.push({bay:"BAY-"+String(i+1).padStart(2,"0"), fill: 12 + (seed % 88)});
+  }
+  return state;
+}
+
+var state = seedBays(initialState());
+var prevUnits = null;
+
+function $(id){ return document.getElementById(id); }
+function fmt(n){ return Number(n).toLocaleString("en-AU"); }
+function pct(part, whole){ return whole ? Math.round((part/whole)*100) : 0; }
+function esc(s){ return String(s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+function clamp(n,min,max){ return Math.max(min, Math.min(max,n)); }
+
+function totals(){
+  var units=0, capacity=0;
+  state.zones.forEach(function(z){ units+=z.units; capacity+=z.capacity; });
+  return {units:units, capacity:capacity, fillPct:pct(units,capacity)};
+}
+
+function deriveAlerts(){
+  var alerts=[];
+  state.zones.forEach(function(z){
+    var f=pct(z.units,z.capacity);
+    if(f>=90) alerts.push({level:"critical", title:z.name+" near full ("+f+"% sim)", detail:"Demo threshold: zone at or above 90% simulated fill."});
+    else if(f>=80) alerts.push({level:"warning", title:z.name+" busy ("+f+"% sim)", detail:"Demo threshold: zone at or above 80% simulated fill."});
+    if(z.type==="Cold" && z.tempC>5) alerts.push({level:"critical", title:"Cold room above demo temp ("+z.tempC+"°C sim)", detail:"Invented temperature — not a sensor reading."});
+  });
+  state.skus.forEach(function(s){
+    if(s.units<=s.reorder) alerts.push({level: s.units<=s.reorder/2 ? "critical":"warning", title:s.sku+" low stock ("+fmt(s.units)+" sim units)", detail:s.product+" · reorder point "+fmt(s.reorder)+" (demo)."});
+  });
+  state.forklifts.forEach(function(f){
+    if(f.battery<=25) alerts.push({level:"warning", title:f.id+" battery low ("+f.battery+"% sim)", detail:"Simulated battery — not vehicle telemetry."});
+  });
+  if(!alerts.length) alerts.push({level:"info", title:"No demo alerts", detail:"All simulated zones and SKUs are inside demo thresholds."});
+  var order={critical:0,warning:1,info:2};
+  alerts.sort(function(a,b){ return order[a.level]-order[b.level]; });
+  return alerts;
+}
+
+function heatColor(fill){
+  if(fill>=90) return "#7f1d1d";
+  if(fill>=70) return "#713f12";
+  if(fill>=40) return "#14532d";
+  return "#123524";
+}
+
+function demoClock(tick){
+  var mins = 8*60 + tick*5;
+  var hh = String(Math.floor(mins/60)%24).padStart(2,"0");
+  var mm = String(mins%60).padStart(2,"0");
+  return hh+":"+mm;
+}
+
+function renderStats(){
+  var t=totals(), alerts=deriveAlerts();
+  $("statUnits").textContent=fmt(t.units);
+  $("statCapacity").textContent=t.fillPct+"%";
+  $("statForklifts").textContent=String(state.forklifts.length);
+  $("statAlerts").textContent=String(alerts.filter(function(a){return a.level!=="info"||alerts.length===1;}).length);
+  if(prevUnits===null){ $("statUnitsDelta").textContent="Demo baseline"; $("statUnitsDelta").className="delta flat"; }
+  else{
+    var d=t.units-prevUnits;
+    $("statUnitsDelta").textContent=(d>0?"▲ +":d<0?"▼ ":"● ")+fmt(d)+" since last tick (sim)";
+    $("statUnitsDelta").className="delta "+(d>0?"up":d<0?"down":"flat");
+  }
+  $("statCapacityDelta").textContent=fmt(t.units)+" / "+fmt(t.capacity)+" pallet locations (sim)";
+  $("statForkliftState").textContent=state.paused?"Animation paused":"Routes animating (sim)";
+  var crit=alerts.filter(function(a){return a.level==="critical";}).length;
+  $("statAlertState").textContent=crit?crit+" critical (demo)":"No critical demo alerts";
+  $("statAlertState").className="delta "+(crit?"down":"up");
+  $("clockBadge").textContent="Sim tick "+state.tick+" · demo clock "+demoClock(state.tick)+(state.paused?" · paused":"");
+}
+
+function renderZones(){
+  var q=($("zoneSearch").value||"").trim().toLowerCase();
+  var sort=$("zoneSort").value;
+  var list=state.zones.filter(function(z){
+    return !q || (z.name+" "+z.type+" "+z.id).toLowerCase().indexOf(q)!==-1;
+  });
+  list=list.slice();
+  if(sort==="fill-desc") list.sort(function(a,b){return pct(b.units,b.capacity)-pct(a.units,a.capacity);});
+  else if(sort==="fill-asc") list.sort(function(a,b){return pct(a.units,a.capacity)-pct(b.units,b.capacity);});
+  else if(sort==="units-desc") list.sort(function(a,b){return b.units-a.units;});
+  else list.sort(function(a,b){return a.name.localeCompare(b.name);});
+  $("zoneGrid").innerHTML=list.map(function(z){
+    var f=pct(z.units,z.capacity);
+    return '<button type="button" class="zone" data-zone="'+esc(z.id)+'" aria-label="'+esc(z.name)+', '+f+' percent full simulated">'
+      +"<h3>"+esc(z.name)+"</h3>"
+      +"<p>"+esc(z.type)+" · "+z.bays+" bays · "+z.tempC+"°C (sim)</p>"
+      +"<p><strong style='color:var(--text)'>"+fmt(z.units)+"</strong> / "+fmt(z.capacity)+" units · "+f+"% full</p>"
+      +'<span class="bar" aria-hidden="true"><i style="width:'+f+'%;background:'+(f>=90?"var(--red)":f>=80?"var(--amber)":"var(--accent)")+'"></i></span>'
+      +"</button>";
+  }).join("") || '<p class="sub">No demo zones match that search.</p>';
+  Array.prototype.forEach.call(document.querySelectorAll("[data-zone]"), function(btn){
+    btn.addEventListener("click", function(){
+      var z=state.zones.filter(function(x){return x.id===btn.getAttribute("data-zone");})[0];
+      if(!z) return;
+      var skus=state.skus.filter(function(s){return s.zone===z.id;});
+      $("zoneDetail").textContent=z.name+": "+fmt(z.units)+" / "+fmt(z.capacity)+" simulated units ("+pct(z.units,z.capacity)+"% full), "
+        +z.bays+" bays, "+z.tempC+"°C (invented). Demo SKUs here: "+(skus.length?skus.map(function(s){return s.sku;}).join(", "):"none")+".";
+    });
+  });
+}
+
+function renderHeatmap(){
+  $("heatmapGrid").innerHTML=state.bays.map(function(b){
+    return '<div class="cell" title="'+esc(b.bay)+": "+b.fill+'% simulated fill" style="background:'+heatColor(b.fill)+'">'
+      +(state.heatmapShowPct?b.fill+"%":"")+"</div>";
+  }).join("");
+  $("heatmapModeBtn").textContent=state.heatmapShowPct?"Hide % in cells":"Show % in cells";
+  $("heatmapModeBtn").setAttribute("aria-pressed", String(state.heatmapShowPct));
+}
+
+function renderAlerts(){
+  var alerts=deriveAlerts().filter(function(a){
+    return state.alertFilter==="all" || a.level===state.alertFilter;
+  });
+  $("alertList").innerHTML=alerts.map(function(a){
+    return '<div class="alert '+a.level+'"><span class="pill '+a.level+'">'+a.level+'</span> '
+      +"<strong>"+esc(a.title)+"</strong><small>"+esc(a.detail)+" Simulated/demo only.</small></div>";
+  }).join("") || '<p class="sub">No demo alerts at this level.</p>';
+  Array.prototype.forEach.call(document.querySelectorAll("[data-alert-filter]"), function(btn){
+    btn.setAttribute("aria-pressed", String(btn.getAttribute("data-alert-filter")===state.alertFilter));
+  });
+}
+
+function renderForklifts(){
+  $("forkliftTable").innerHTML=state.forklifts.map(function(f){
+    return "<tr><td><strong style='color:"+f.color+"'>"+esc(f.id)+"</strong></td><td>"+esc(f.route)+"</td><td>"+esc(f.task)+"</td>"
+      +"<td>"+f.battery+"%</td><td><span class='pill "+(f.battery<=25?"warning":"ok")+"'>"+esc(state.paused?"Paused (sim)":f.status)+"</span></td></tr>";
+  }).join("");
+}
+
+function renderSkus(){
+  var q=($("skuSearch").value||"").trim().toLowerCase();
+  var zone=$("skuZone").value, level=$("skuStock").value;
+  var list=state.skus.filter(function(s){
+    var low=s.units<=s.reorder;
+    if(q && (s.sku+" "+s.product).toLowerCase().indexOf(q)===-1) return false;
+    if(zone!=="all" && s.zone!==zone) return false;
+    if(level==="low" && !low) return false;
+    if(level==="ok" && low) return false;
+    return true;
+  });
+  $("skuTable").innerHTML=list.map(function(s){
+    var low=s.units<=s.reorder;
+    return "<tr><td>"+esc(s.sku)+"</td><td>"+esc(s.product)+"</td><td>Zone "+esc(s.zone)+"</td><td>"+fmt(s.units)+"</td><td>"+fmt(s.reorder)+"</td>"
+      +"<td><span class='pill "+(low?"warning":"ok")+"'>"+(low?"Low (sim)":"OK (sim)")+"</span></td></tr>";
+  }).join("") || '<tr><td colspan="6">No demo SKUs match those filters.</td></tr>';
+  var units=list.reduce(function(sum,s){return sum+s.units;},0);
+  $("skuSummary").textContent="Showing "+list.length+" of "+state.skus.length+" demo SKUs · "+fmt(units)+" simulated units in view.";
+}
+
+function renderAll(){
+  renderStats(); renderZones(); renderHeatmap(); renderAlerts(); renderForklifts(); renderSkus();
+}
+
+/* One simulation tick: small invented movements, clamped to capacity. */
+function tick(manual){
+  prevUnits=totals().units;
+  state.tick+=1;
+  state.zones.forEach(function(z,i){
+    var delta=((state.tick*(i+3))%7)-3; /* deterministic -3..+3 */
+    z.units=clamp(z.units+delta*12, 0, z.capacity);
+    if(z.type==="Cold") z.tempC=clamp(z.tempC+((state.tick%3)-1), 1, 7);
+  });
+  state.skus.forEach(function(s,i){
+    var delta=((state.tick*(i+2))%5)-2;
+    s.units=Math.max(0, s.units+delta*3);
+  });
+  state.bays.forEach(function(b,i){
+    b.fill=clamp(b.fill+(((state.tick+i)%5)-2), 2, 99);
+  });
+  state.forklifts.forEach(function(f){
+    f.battery=clamp(f.battery-(state.tick%4===0?1:0), 5, 100);
+    if(f.battery<=12){ f.battery=88; f.status="Charged (sim)"; }
+    else f.status="Moving (sim)";
+  });
+  renderAll();
+  if(manual) $("exportStatus").textContent="Ran sim tick "+state.tick+". Demo data only — nothing real moved.";
+}
+
+function setPaused(paused){
+  state.paused=paused;
+  $("pauseBtn").textContent=paused?"▶ Resume simulation":"⏸ Pause simulation";
+  $("pauseBtn").setAttribute("aria-pressed", String(paused));
+  $("railPauseLabel").textContent=paused?"Play":"Pause";
+  $("railPause").setAttribute("aria-label", paused?"Resume simulation":"Pause simulation");
+  renderStats(); renderForklifts();
+}
+
+function exportPayload(){
+  var t=totals();
+  return {
+    app:"Xgo Warehouse AI Twin",
+    version:VERSION,
+    notice:DEMO_NOTICE,
+    exportedAt:new Date().toISOString(),
+    simTick:state.tick,
+    demoClock:demoClock(state.tick),
+    totals:{units:t.units, capacity:t.capacity, fillPct:t.fillPct},
+    zones:state.zones,
+    bays:state.bays,
+    forklifts:state.forklifts.map(function(f){
+      return {id:f.id, route:f.route, task:f.task, battery:f.battery, status:f.status, note:"Simulated only — not a real vehicle."};
+    }),
+    skus:state.skus,
+    alerts:deriveAlerts()
+  };
+}
+
+function downloadJSON(){
+  var text=JSON.stringify(exportPayload(), null, 2);
+  var blob=new Blob([text], {type:"application/json"});
+  var url=URL.createObjectURL(blob);
+  var a=document.createElement("a");
+  a.href=url;
+  a.download="xgo-warehouse-ai-twin-demo-v"+VERSION+"-tick"+state.tick+".json";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(url); }, 500);
+  $("exportStatus").textContent="Downloaded simulated demo JSON (tick "+state.tick+"). Nothing was uploaded.";
+}
+
+/* Forklift dot animation along SVG routes (visual only). */
+var routeEls=[null,null,null], dotEls=[], labelEls=[];
+function setupAnimation(){
+  routeEls=[$("route1"),$("route2"),$("route3")];
+  dotEls=[$("fork1"),$("fork2"),$("fork3")];
+  labelEls=[$("fork1Label"),$("fork2Label"),$("fork3Label")];
+  function frame(){
+    if(!state.paused){
+      state.forklifts.forEach(function(f,i){
+        f.progress=(f.progress+f.speed)%1;
+        var path=routeEls[i]; if(!path||!path.getTotalLength) return;
+        var pt=path.getPointAtLength(f.progress*path.getTotalLength());
+        dotEls[i].setAttribute("cx", pt.x); dotEls[i].setAttribute("cy", pt.y);
+        labelEls[i].setAttribute("x", pt.x+13); labelEls[i].setAttribute("y", pt.y+4);
+      });
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+
+function init(){
+  var zoneSelect=$("skuZone");
+  state.zones.forEach(function(z){
+    var opt=document.createElement("option");
+    opt.value=z.id; opt.textContent="Zone "+z.id;
+    zoneSelect.appendChild(opt);
+  });
+  renderAll();
+  setupAnimation();
+
+  /* Auto-tick every 6s unless paused. */
+  setInterval(function(){ if(!state.paused) tick(false); }, 6000);
+
+  $("tickBtn").addEventListener("click", function(){ tick(true); });
+  $("pauseBtn").addEventListener("click", function(){ setPaused(!state.paused); });
+  $("railPause").addEventListener("click", function(){ setPaused(!state.paused); });
+  $("resetBtn").addEventListener("click", function(){
+    var paused=state.paused;
+    state=seedBays(initialState()); state.paused=paused; prevUnits=null;
+    renderAll();
+    $("exportStatus").textContent="Demo data reset to the v"+VERSION+" starting simulation.";
+  });
+  $("exportBtn").addEventListener("click", downloadJSON);
+  $("exportBtnTop").addEventListener("click", downloadJSON);
+  $("copyBtn").addEventListener("click", function(){
+    var text=JSON.stringify(exportPayload(), null, 2);
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(function(){
+        $("exportStatus").textContent="Copied simulated demo JSON to clipboard.";
+      }, function(){
+        $("exportStatus").textContent="Clipboard copy was blocked by the browser — use Download instead.";
+      });
+    }else{
+      $("exportStatus").textContent="Clipboard API unavailable here — use Download instead.";
+    }
+  });
+  $("previewBtn").addEventListener("click", function(){
+    var pre=$("jsonPreview");
+    var show=pre.classList.contains("hidden");
+    if(show) pre.textContent=JSON.stringify(exportPayload(), null, 2);
+    pre.classList.toggle("hidden", !show);
+    $("previewBtn").setAttribute("aria-pressed", String(show));
+    $("previewBtn").textContent=show?"Hide JSON preview":"Preview JSON";
+  });
+  $("zoneSearch").addEventListener("input", renderZones);
+  $("zoneSort").addEventListener("change", renderZones);
+  $("skuSearch").addEventListener("input", renderSkus);
+  $("skuZone").addEventListener("change", renderSkus);
+  $("skuStock").addEventListener("change", renderSkus);
+  $("heatmapModeBtn").addEventListener("click", function(){
+    state.heatmapShowPct=!state.heatmapShowPct; renderHeatmap();
+  });
+  $("shuffleHeatBtn").addEventListener("click", function(){
+    state.bays.forEach(function(b){ b.fill=clamp(8+Math.floor(Math.random()*92),2,99); });
+    renderHeatmap();
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-alert-filter]"), function(btn){
+    btn.addEventListener("click", function(){
+      state.alertFilter=btn.getAttribute("data-alert-filter"); renderAlerts();
+    });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll(".rail-btn[data-target]"), function(btn){
+    btn.addEventListener("click", function(){
+      Array.prototype.forEach.call(document.querySelectorAll(".rail-btn[data-target]"), function(b){ b.classList.remove("active"); });
+      btn.classList.add("active");
+      var el=$(btn.getAttribute("data-target"));
+      if(el) el.scrollIntoView({behavior:"smooth", block:"start"});
+    });
+  });
+}
+
+document.addEventListener("DOMContentLoaded", init);
+</script>
+
+<script>
+/* Xgo 3D hero: stylised simulated warehouse aisle + forklift (demo only, no live tracking) */
+(function(){
+"use strict";
+var cv=document.getElementById("heroCanvas"); if(!cv) return;
+var ctx=null; try{ctx=cv.getContext("2d");}catch(e){ctx=null;} if(!ctx) return;
+var reduced=!!(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+var W=0,H=0,raf=0,last=0;
+var view={s:1,tx:0,ty:0},target={s:1,tx:0,ty:0}; /* zoom/pan state, smoothed toward target */
+function clampView(){target.s=Math.max(1,Math.min(3.5,target.s));var mx=W*0.55*(target.s-1)+30,my=H*0.55*(target.s-1)+24;target.tx=Math.max(-mx,Math.min(mx,target.tx));target.ty=Math.max(-my,Math.min(my,target.ty));
+ var lb=document.querySelector("[data-hero-zoom-label]");if(lb)lb.textContent=Math.round(target.s*100)+"%";}
+function zoomAt(factor,ax,ay){var ns=Math.max(1,Math.min(3.5,target.s*factor)),ratio=ns/target.s;
+ target.tx=(ax-W/2)-(ax-W/2-target.tx)*ratio;target.ty=(ay-H/2)-(ay-H/2-target.ty)*ratio;target.s=ns;clampView();applyZoom();}
+function resetZoom(){target={s:1,tx:0,ty:0};clampView();applyZoom();}
+function applyZoom(){if(reduced){view={s:target.s,tx:target.tx,ty:target.ty};draw(2.4);}} /* reduced-motion: instant, no smooth animation */
+function smoothZoom(){view.s+=(target.s-view.s)*0.18;view.tx+=(target.tx-view.tx)*0.18;view.ty+=(target.ty-view.ty)*0.18;
+ if(Math.abs(target.s-view.s)<0.001&&Math.abs(target.tx-view.tx)<0.1&&Math.abs(target.ty-view.ty)<0.1){view.s=target.s;view.tx=target.tx;view.ty=target.ty;}}
+
+function resize(){var dpr=Math.min(window.devicePixelRatio||1,2);var r=cv.getBoundingClientRect();W=Math.max(280,r.width);H=Math.max(160,r.height);cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);if(reduced)draw(2.4);}
+function rr(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+function poly(p,fill){ctx.beginPath();ctx.moveTo(p[0][0],p[0][1]);for(var i=1;i<p.length;i++)ctx.lineTo(p[i][0],p[i][1]);ctx.closePath();ctx.fillStyle=fill;ctx.fill();}
+function draw(t){
+ var cx=W/2,horizon=H*0.40,i,j;
+ ctx.save();ctx.translate(cx+view.tx,H/2+view.ty);ctx.scale(view.s,view.s);ctx.translate(-cx,-H/2); /* zoom/pan transform */
+ var g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,"#0b1c2a");g.addColorStop(.42,"#08131d");g.addColorStop(1,"#0a141d");ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+ /* back wall glow + door */
+ var rg=ctx.createRadialGradient(cx,horizon,4,cx,horizon,W*0.42);rg.addColorStop(0,"rgba(34,211,238,.34)");rg.addColorStop(1,"rgba(34,211,238,0)");ctx.fillStyle=rg;ctx.fillRect(0,0,W,H);
+ ctx.fillStyle="#0e2434";ctx.fillRect(cx-W*0.075,horizon-H*0.20,W*0.15,H*0.20);ctx.strokeStyle="rgba(34,211,238,.5)";ctx.strokeRect(cx-W*0.075,horizon-H*0.20,W*0.15,H*0.20);
+ /* ceiling lights receding */
+ for(i=0;i<6;i++){var z=i/6,ly=H*0.06+ (horizon-H*0.06)*z*z,lw=W*(0.30-0.24*z);ctx.save();ctx.shadowColor="#a5f3fc";ctx.shadowBlur=14*(1-z)+3;ctx.fillStyle="rgba(207,250,254,"+(0.95-0.55*z)+")";rr(cx-lw/2,ly,lw,3+3*(1-z),3);ctx.fill();ctx.restore();}
+ /* floor + moving grid */
+ poly([[0,H],[W,H],[cx+W*0.10,horizon],[cx-W*0.10,horizon]],"#0c1824");
+ ctx.strokeStyle="rgba(34,211,238,.20)";ctx.lineWidth=1;
+ for(i=-6;i<=6;i++){ctx.beginPath();ctx.moveTo(cx+i*W*0.016,horizon);ctx.lineTo(cx+i*W*0.17,H);ctx.stroke();}
+ for(i=0;i<9;i++){var f=((i/9)+(t*0.055)%(1/9));var yy=horizon+(H-horizon)*f*f;ctx.strokeStyle="rgba(34,211,238,"+(0.08+0.30*f)+")";ctx.beginPath();ctx.moveTo(cx-W*(0.10+0.55*f),yy);ctx.lineTo(cx+W*(0.10+0.55*f),yy);ctx.stroke();}
+ /* aisle guide lines */
+ ctx.strokeStyle="rgba(251,191,36,.65)";ctx.lineWidth=2;[-1,1].forEach(function(s){ctx.beginPath();ctx.moveTo(cx+s*W*0.055,horizon);ctx.lineTo(cx+s*W*0.30,H);ctx.stroke();});
+ /* racking both sides, far to near (occlusion + scale depth) */
+ var boxCols=["#b45309","#92400e","#155e75","#166534","#7c2d12","#1e40af"];
+ for(var bay=6;bay>=0;bay--){
+  var d0=bay/7,d1=(bay+1)/7; /* 0 far .. 1 near */
+  [-1,1].forEach(function(s){
+   function px(d,inset){return cx+s*(W*0.10+W*0.40*d*d)+ (inset?-s*W*0.10*d*d:0);}
+   function py(d,frac){return horizon+(H-horizon)*d*d - frac*H*0.62*(0.25+0.75*d);}
+   /* shelf levels */
+   for(var lv=0;lv<3;lv++){
+    var f0=lv/3,f1=f0+0.30;
+    poly([[px(d0,0),py(d0,f0)],[px(d1,0),py(d1,f0)],[px(d1,0),py(d1,f1)],[px(d0,0),py(d0,f1)]],"rgba(13,27,40,.92)");
+    /* boxes on shelf */
+    for(j=0;j<2;j++){var bd=d0+(d1-d0)*(0.12+j*0.45),bd2=d0+(d1-d0)*(0.52+j*0.45);
+     poly([[px(bd,1),py(bd,f0+0.03)],[px(bd2,1),py(bd2,f0+0.03)],[px(bd2,1),py(bd2,f1-0.04)],[px(bd,1),py(bd,f1-0.04)]],boxCols[(bay*3+lv+j+(s>0?2:0))%boxCols.length]);}
+    ctx.strokeStyle="#f97316";ctx.lineWidth=1+3*d1;ctx.beginPath();ctx.moveTo(px(d0,0),py(d0,f0));ctx.lineTo(px(d1,0),py(d1,f0));ctx.stroke();
+   }
+   /* upright */
+   ctx.strokeStyle="#fb923c";ctx.lineWidth=2+5*d1;ctx.beginPath();ctx.moveTo(px(d1,0),py(d1,0));ctx.lineTo(px(d1,0),py(d1,1));ctx.stroke();
+  });
+ }
+ /* dust / parallax particles */
+ ctx.fillStyle="rgba(165,243,252,.5)";
+ for(i=0;i<26;i++){var px2=(i*97+t*(6+i%5)*3)%W,py2=(i*53+Math.sin(t+i)*6)%(H*0.8);ctx.globalAlpha=0.12+0.3*((i%4)/4);ctx.beginPath();ctx.arc(px2,py2,1+(i%3)*0.6,0,7);ctx.fill();}
+ ctx.globalAlpha=1;
+ /* forklift moving in depth toward viewer, loops */
+ var z=(t*0.075)%1, sc=0.30+z*1.25, fx=cx+Math.sin(t*0.7)*W*0.035, fy=horizon+(H-horizon)*Math.pow(z,1.55)+H*0.06, u=H*0.16*sc;
+ var bob=Math.sin(t*9)*u*0.02;
+ ctx.save();ctx.translate(fx,fy+bob);
+ /* headlight cone + shadow */
+ poly([[-u*0.55,-u*0.55],[u*0.55,-u*0.55],[u*1.5,u*0.55],[-u*1.5,u*0.55]],"rgba(254,240,138,.10)");
+ ctx.fillStyle="rgba(0,0,0,.55)";ctx.beginPath();ctx.ellipse(0,u*0.52,u*0.95,u*0.20,0,0,7);ctx.fill();
+ /* pallet + load in front */
+ ctx.fillStyle="#92400e";ctx.fillRect(-u*0.62,u*0.18,u*1.24,u*0.10);
+ var lg=ctx.createLinearGradient(0,-u*0.75,0,u*0.2);lg.addColorStop(0,"#d97706");lg.addColorStop(1,"#92400e");ctx.fillStyle=lg;rr(-u*0.55,-u*0.72,u*1.10,u*0.90,u*0.05);ctx.fill();
+ ctx.strokeStyle="rgba(0,0,0,.45)";ctx.lineWidth=Math.max(1,u*0.03);ctx.strokeRect(-u*0.55,-u*0.72,u*1.10,u*0.90);ctx.beginPath();ctx.moveTo(0,-u*0.72);ctx.lineTo(0,u*0.18);ctx.stroke();
+ /* mast */
+ ctx.fillStyle="#1f2937";ctx.fillRect(-u*0.72,-u*1.55,u*0.13,u*1.95);ctx.fillRect(u*0.59,-u*1.55,u*0.13,u*1.95);ctx.fillRect(-u*0.72,-u*1.55,u*1.44,u*0.12);
+ /* body behind mast */
+ var bg=ctx.createLinearGradient(0,-u*1.2,0,u*0.5);bg.addColorStop(0,"#fbbf24");bg.addColorStop(1,"#b45309");ctx.fillStyle=bg;rr(-u*0.58,-u*0.95,u*1.16,u*1.25,u*0.16);ctx.fill();
+ /* cab frame + beacon */
+ ctx.strokeStyle="#111827";ctx.lineWidth=Math.max(2,u*0.09);ctx.beginPath();ctx.moveTo(-u*0.5,-u*0.9);ctx.lineTo(-u*0.42,-u*1.75);ctx.lineTo(u*0.42,-u*1.75);ctx.lineTo(u*0.5,-u*0.9);ctx.stroke();
+ var blink=(Math.sin(t*7)>0)?1:0.25;ctx.save();ctx.shadowColor="#f59e0b";ctx.shadowBlur=18*blink;ctx.fillStyle="rgba(245,158,11,"+blink+")";ctx.beginPath();ctx.arc(0,-u*1.86,u*0.13,0,7);ctx.fill();ctx.restore();
+ /* headlights */
+ [-1,1].forEach(function(s){ctx.save();ctx.shadowColor="#fef08a";ctx.shadowBlur=16;ctx.fillStyle="#fef9c3";ctx.beginPath();ctx.arc(s*u*0.42,-u*0.62,u*0.10,0,7);ctx.fill();ctx.restore();});
+ /* wheels */
+ [-1,1].forEach(function(s){ctx.fillStyle="#0b0f14";ctx.beginPath();ctx.arc(s*u*0.52,u*0.38,u*0.24,0,7);ctx.fill();ctx.strokeStyle="#9ca3af";ctx.lineWidth=Math.max(1,u*0.05);for(var k=0;k<3;k++){var a=t*4+k*2.09;ctx.beginPath();ctx.moveTo(s*u*0.52,u*0.38);ctx.lineTo(s*u*0.52+Math.cos(a)*u*0.20,u*0.38+Math.sin(a)*u*0.20);ctx.stroke();}});
+ ctx.restore();
+ctx.restore();
+}
+function frame(ts){raf=requestAnimationFrame(frame);if(ts-last<33)return;last=ts;smoothZoom();draw(ts/1000);} /* cap ~30fps */
+function start(){if(reduced){draw(2.4);return;}if(!raf)raf=requestAnimationFrame(frame);}
+function stop(){if(raf)cancelAnimationFrame(raf);raf=0;}
+document.addEventListener("visibilitychange",function(){if(document.hidden)stop();else start();});
+window.addEventListener("resize",resize);
+
+/* zoom controls: +/-/reset buttons, wheel, pinch, drag pan, double-click, keyboard */
+Array.prototype.forEach.call(document.querySelectorAll("[data-hero-zoom]"),function(b){
+ b.addEventListener("click",function(){var a=b.getAttribute("data-hero-zoom");
+  if(a==="in")zoomAt(1.3,W/2,H/2);else if(a==="out")zoomAt(1/1.3,W/2,H/2);else resetZoom();});});
+cv.addEventListener("wheel",function(e){e.preventDefault();var r=cv.getBoundingClientRect();
+ zoomAt(Math.exp(-e.deltaY*0.0015),e.clientX-r.left,e.clientY-r.top);},{passive:false});
+var pointers=new Map(),pinchDist=0,pinchMid=null;
+cv.addEventListener("pointerdown",function(e){cv.setPointerCapture(e.pointerId);
+ pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});pinchDist=0;pinchMid=null;});
+cv.addEventListener("pointermove",function(e){if(!pointers.has(e.pointerId))return;
+ var prev=pointers.get(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ var pts=Array.from(pointers.values()),r=cv.getBoundingClientRect();
+ if(pts.length===1){target.tx+=e.clientX-prev.x;target.ty+=e.clientY-prev.y;clampView();applyZoom();} /* drag pan */
+ else if(pts.length===2){var dx=pts[0].x-pts[1].x,dy=pts[0].y-pts[1].y,dist=Math.hypot(dx,dy);
+  var mid={x:(pts[0].x+pts[1].x)/2,y:(pts[0].y+pts[1].y)/2};
+  if(pinchDist>0&&pinchMid){target.tx+=mid.x-pinchMid.x;target.ty+=mid.y-pinchMid.y;
+   zoomAt(dist/pinchDist,mid.x-r.left,mid.y-r.top);} /* pinch zoom */
+  pinchDist=dist;pinchMid=mid;}});
+function endPointer(e){pointers.delete(e.pointerId);pinchDist=0;pinchMid=null;}
+cv.addEventListener("pointerup",endPointer);cv.addEventListener("pointercancel",endPointer);
+cv.addEventListener("dblclick",resetZoom);
+cv.addEventListener("keydown",function(e){var k=e.key;
+ if(k==="+"||k==="=")zoomAt(1.3,W/2,H/2);else if(k==="-"||k==="_")zoomAt(1/1.3,W/2,H/2);
+ else if(k==="0")resetZoom();
+ else if(k.indexOf("Arrow")===0){target.tx+=k==="ArrowLeft"?24:k==="ArrowRight"?-24:0;
+  target.ty+=k==="ArrowUp"?24:k==="ArrowDown"?-24:0;clampView();applyZoom();}
+ else return;e.preventDefault();});
+
+resize();start();
+})();
+</script>
+
+
+<script>
+/* Xgo zoom for the forklift route map: pinch / wheel / buttons / drag pan / reset, smooth (demo diagram) */
+(function(){
+"use strict";
+var svg=document.getElementById("routeMap");if(!svg)return;
+var wrap=svg.parentNode;
+var reduced=!!(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+var view={s:1,tx:0,ty:0},target={s:1,tx:0,ty:0},raf=0;
+function clampView(){target.s=Math.max(1,Math.min(3.5,target.s));var r=wrap.getBoundingClientRect();
+ var mx=r.width*0.55*(target.s-1)+30,my=r.height*0.55*(target.s-1)+24;
+ target.tx=Math.max(-mx,Math.min(mx,target.tx));target.ty=Math.max(-my,Math.min(my,target.ty));
+ var lb=document.querySelector("[data-map-zoom-label]");if(lb)lb.textContent=Math.round(target.s*100)+"%";}
+function render(){svg.style.transform="translate("+view.tx+"px,"+view.ty+"px) scale("+view.s+")";}
+function step(){view.s+=(target.s-view.s)*0.18;view.tx+=(target.tx-view.tx)*0.18;view.ty+=(target.ty-view.ty)*0.18;render();
+ if(Math.abs(target.s-view.s)>0.001||Math.abs(target.tx-view.tx)>0.1||Math.abs(target.ty-view.ty)>0.1)raf=requestAnimationFrame(step);else{view={s:target.s,tx:target.tx,ty:target.ty};render();raf=0;}}
+function applyZoom(){if(reduced){view={s:target.s,tx:target.tx,ty:target.ty};render();return;}if(!raf)raf=requestAnimationFrame(step);}
+function zoomAt(factor,ax,ay){var r=wrap.getBoundingClientRect(),cx=r.width/2,cy=r.height/2;
+ var ns=Math.max(1,Math.min(3.5,target.s*factor)),ratio=ns/target.s;
+ target.tx=(ax-cx)-(ax-cx-target.tx)*ratio;target.ty=(ay-cy)-(ay-cy-target.ty)*ratio;target.s=ns;clampView();applyZoom();}
+function resetZoom(){target={s:1,tx:0,ty:0};clampView();applyZoom();}
+Array.prototype.forEach.call(document.querySelectorAll("[data-map-zoom]"),function(b){
+ b.addEventListener("click",function(){var a=b.getAttribute("data-map-zoom"),r=wrap.getBoundingClientRect();
+  if(a==="in")zoomAt(1.3,r.width/2,r.height/2);else if(a==="out")zoomAt(1/1.3,r.width/2,r.height/2);else resetZoom();});});
+wrap.addEventListener("wheel",function(e){e.preventDefault();var r=wrap.getBoundingClientRect();
+ zoomAt(Math.exp(-e.deltaY*0.0015),e.clientX-r.left,e.clientY-r.top);},{passive:false});
+var pointers=new Map(),pinchDist=0,pinchMid=null;
+svg.addEventListener("pointerdown",function(e){svg.setPointerCapture(e.pointerId);
+ pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});pinchDist=0;pinchMid=null;});
+svg.addEventListener("pointermove",function(e){if(!pointers.has(e.pointerId))return;
+ var prev=pointers.get(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ var pts=Array.from(pointers.values()),r=wrap.getBoundingClientRect();
+ if(pts.length===1){target.tx+=e.clientX-prev.x;target.ty+=e.clientY-prev.y;clampView();applyZoom();}
+ else if(pts.length===2){var dist=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);
+  var mid={x:(pts[0].x+pts[1].x)/2,y:(pts[0].y+pts[1].y)/2};
+  if(pinchDist>0&&pinchMid){target.tx+=mid.x-pinchMid.x;target.ty+=mid.y-pinchMid.y;
+   zoomAt(dist/pinchDist,mid.x-r.left,mid.y-r.top);}
+  pinchDist=dist;pinchMid=mid;}});
+function endPointer(e){pointers.delete(e.pointerId);pinchDist=0;pinchMid=null;}
+svg.addEventListener("pointerup",endPointer);svg.addEventListener("pointercancel",endPointer);
+svg.addEventListener("dblclick",resetZoom);
+svg.addEventListener("keydown",function(e){var k=e.key,r=wrap.getBoundingClientRect();
+ if(k==="+"||k==="=")zoomAt(1.3,r.width/2,r.height/2);else if(k==="-"||k==="_")zoomAt(1/1.3,r.width/2,r.height/2);
+ else if(k==="0")resetZoom();else return;e.preventDefault();});
+clampView();render();
+})();
+</script>
+
+</body>
+</html>
