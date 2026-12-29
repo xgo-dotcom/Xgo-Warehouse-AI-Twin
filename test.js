@@ -88,7 +88,7 @@ forbiddenClaims.forEach(s => {
   check("no fake claim in index.html: " + s, !has(html.toLowerCase(), s.toLowerCase()));
   check("no fake claim in README: " + s, !has(readme.toLowerCase(), s.toLowerCase()));
 });
-check("no external http assets in index.html", !/src="https?:|href="https?:/.test(html));
+check("no external http assets in index.html (except Stripe/PayPal subscription)", !/src="https?:|href="https?:/.test(html.split('https://buy.stripe.com/').join('')));
 check("no fetch/XHR network calls", !has(html, "fetch(") && !has(html, "XMLHttpRequest"));
 check("export stays local wording", has(html, "Nothing is uploaded"));
 
@@ -226,7 +226,7 @@ check("hero reduced-motion JS static frame", has(html, 'matchMedia("(prefers-red
 check("hero pause when hidden", has(html, "visibilitychange") && has(html, "document.hidden"));
 check("hero DPR cap + ~30fps cap", has(html, "Math.min(window.devicePixelRatio||1,2)") && has(html, "ts-last<33"));
 check("hero canvas phone height (zoomable)", has(html, ".hero3d canvas{display:block;width:100%;height:212px}"));
-check("no external assets (3D)", !/<script[^>]+src=|<link[^>]+href="(?!data:)|<img[^>]+src="(?!data:)/i.test(html) && !/https?:\/\//.test(html));
+check("no external assets (3D) (except Stripe/PayPal subscription)", !/<script[^>]+src=|<link[^>]+href="(?!data:)|<img[^>]+src="(?!data:)/i.test(html) && !/https?:\/\//.test(html.split('https://buy.stripe.com/').join('')));
 check("all inline scripts parse", [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].every(m => { try { new vm.Script(m[1]); return true; } catch (e) { return false; } }));
 
 
